@@ -748,7 +748,7 @@ const pctTxt=v=>v==null?"–":v+"%";
 // Unrated sliders: outline them, scroll the first into view, and say which one.
 function flagUnset(paths,msg){let first=null;paths.forEach(pa=>{const el=document.querySelector(`[data-r="${pa}"]`);if(el){el.classList.add("need");first=first||el;}});
   if(first)try{first.scrollIntoView({block:"center",behavior:"smooth"});}catch(e){first.scrollIntoView();}toast(msg);}
-const talkNext=()=>{const w=UI.dml,t=w&&UI.dd.thoughts[w.i];if(!t)return "";return !(t.p||"").trim()?"Skip this one →":w.i<UI.dd.thoughts.length-1?"Next thought →":"Next →";};
+const talkNext=()=>{const w=UI.dml,t=w&&UI.dd.thoughts[w.i];if(!t)return "";const last=w.i>=UI.dd.thoughts.length-1,typed=!!(t.p||"").trim();return typed?(last?"Finish thoughts ✓":"Next thought →"):(last?"Skip and finish →":"Skip this one →");};
 function paintNext(){if(UI.dml&&UI.dml.step===4){const b=document.querySelector("[data-dnext]");if(b)b.textContent=talkNext();}}
 const distNums=codes=>[...new Set((codes||[]).map(c=>TRAP[c]&&TRAP[c][1]).filter(Boolean))].sort((a,b)=>a-b);
 function slider(path,val,label,hint){const id="r-"+path.replace(/:/g,"-");
