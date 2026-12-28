@@ -185,7 +185,7 @@ input[type=range].need{opacity:1;outline:3px solid var(--warn);outline-offset:5p
   <nav aria-label="Sections"><div>
   <a href="#today"><i aria-hidden="true">🦊</i>Today</a><a href="#move"><i aria-hidden="true">🥊</i>Move</a><a href="#calm"><i aria-hidden="true">🔔</i>Calm</a><a href="#log"><i aria-hidden="true">💭</i>Thoughts</a><a href="#scales"><i aria-hidden="true">📝</i>Check-ups</a><a href="#trends"><i aria-hidden="true">📈</i>Trends</a><a href="#setup"><i aria-hidden="true">⚙️</i>Setup</a>
 </div></nav>
-  <div id="banner"></div>
+  <div id="banner"></div><div id="update"></div>
   <main id="main" class="wrap" style="padding:0"></main>
   <footer>This is your space to notice how you are doing. It is not a diagnosis and it does not replace your therapist. If you ever think about hurting yourself, call or text 988 (US) or call 911. Someone answers day and night.</footer>
 </div>
@@ -193,6 +193,12 @@ input[type=range].need{opacity:1;outline:3px solid var(--warn);outline-offset:5p
 
 <script>
 "use strict";
+const VERSION="2026-12-28.5";
+// Phones can keep an old copy of the page. Check for a newer one and offer a one-tap update.
+async function checkUpdate(){try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const m=(await r.text()).match(/const VERSION="([^"]+)"/);
+  if(m&&m[1]!==VERSION)document.getElementById("update").innerHTML='<div class="banner care row between"><span>A newer version of Vibe Check is ready.</span><button id="reloadNew">Update now</button></div>';}catch(e){}}
+document.addEventListener("click",ev=>{if(ev.target.closest("#reloadNew")){try{location.replace(location.pathname+"?v="+Date.now()+location.hash);}catch(e){location.reload();}}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkUpdate();});
 /* ---------- fixed content ---------- */
 // Plutchik's wheel of emotions: 8 primary emotions, each at mild / basic / intense. The animals are only mascots.
 const FAMILIES=[
@@ -747,7 +753,8 @@ Object.assign(UI,{dml:null,dd:null,pdfAll:null});
 const pctTxt=v=>v==null?"–":v+"%";
 // Unrated sliders: outline them, scroll the first into view, and say which one.
 function flagUnset(paths,msg){let first=null;paths.forEach(pa=>{const el=document.querySelector(`[data-r="${pa}"]`);if(el){el.classList.add("need");first=first||el;}});
-  if(first)try{first.scrollIntoView({block:"center",behavior:"smooth"});}catch(e){first.scrollIntoView();}toast(msg);}
+  if(!first)return false; // nothing on screen to rate: don't block
+  try{first.scrollIntoView({block:"center",behavior:"smooth"});}catch(e){first.scrollIntoView();}toast(msg);return true;}
 const talkNext=()=>{const w=UI.dml,t=w&&UI.dd.thoughts[w.i];if(!t)return "";const last=w.i>=UI.dd.thoughts.length-1,typed=!!(t.p||"").trim();return typed?(last?"Finish thoughts ✓":"Next thought →"):(last?"Skip and finish →":"Skip this one →");};
 function paintNext(){if(UI.dml&&UI.dml.step===4){const b=document.querySelector("[data-dnext]");if(b)b.textContent=talkNext();}}
 const distNums=codes=>[...new Set((codes||[]).map(c=>TRAP[c]&&TRAP[c][1]).filter(Boolean))].sort((a,b)=>a-b);
@@ -841,16 +848,16 @@ async function dNext(){
   const w=UI.dml,d=UI.dd;
   if(w.step===0){if(!d.event.trim())return toast("Write a sentence about what happened first.");w.step=1;}
   else if(w.step===1){const ks=Object.keys(d.emo);if(!ks.length)return toast("Tap at least one feeling.");
-    const miss1=ks.filter(k=>d.emo[k].b==null).map(k=>"emo:"+k+":b");if(miss1.length)return flagUnset(miss1,"Slide the bar marked in orange to rate how strong it is.");
+    const miss1=ks.filter(k=>d.emo[k].b==null).map(k=>"emo:"+k+":b");if(miss1.length&&flagUnset(miss1,"Slide the bar marked in orange to rate how strong it is."))return;
     if(d.emo.oth&&!d.other.trim())return toast("Type what the other feeling is.");
     w.step=2;if(!d.thoughts.length)d.thoughts.push({n:"",b:null,dist:[]});}
   else if(w.step===2){const keep=d.thoughts.filter(t=>t.n.trim());if(!keep.length)return toast("Write at least one thought.");
-    const miss2=d.thoughts.map((t,i)=>t.n.trim()&&t.b==null?"thoughts:"+i+":b":null).filter(Boolean);if(miss2.length)return flagUnset(miss2,"Slide the bar marked in orange: how much do you believe it?");d.thoughts=keep;w.step=3;w.i=0;}
+    const miss2=d.thoughts.map((t,i)=>t.n.trim()&&t.b==null?"thoughts:"+i+":b":null).filter(Boolean);if(miss2.length&&flagUnset(miss2,"Slide the bar marked in orange: how much do you believe it?"))return;d.thoughts=keep;w.step=3;w.i=0;}
   else if(w.step===3){if(w.i<d.thoughts.length-1)w.i++;else{w.step=4;w.i=0;}}
   else if(w.step===4){const t=d.thoughts[w.i];
-    if((t.p||"").trim()&&(t.pb==null||t.a==null))return flagUnset([t.pb==null?"thoughts:"+w.i+":pb":null,t.a==null?"thoughts:"+w.i+":a":null].filter(Boolean),t.pb==null&&t.a==null?"Rate both bars marked in orange, then tap Next.":"One more: slide the bar marked in orange, then tap Next.");
+    if((t.p||"").trim()&&(t.pb==null||t.a==null)&&flagUnset([t.pb==null?"thoughts:"+w.i+":pb":null,t.a==null?"thoughts:"+w.i+":a":null].filter(Boolean),t.pb==null&&t.a==null?"Rate both bars marked in orange, then tap Next.":"One more: slide the bar marked in orange, then tap Next."))return;
     if(w.i<d.thoughts.length-1)w.i++;else w.step=5;}
-  else if(w.step===5){const miss5=Object.keys(d.emo).filter(k=>d.emo[k].a==null).map(k=>"emo:"+k+":a");if(miss5.length)return flagUnset(miss5,"Slide the bar marked in orange to rate each feeling.");d.done=true;w.step=6;}
+  else if(w.step===5){const miss5=Object.keys(d.emo).filter(k=>d.emo[k].a==null).map(k=>"emo:"+k+":a");if(miss5.length&&flagUnset(miss5,"Slide the bar marked in orange to rate each feeling."))return;d.done=true;w.step=6;}
   await dSave();render();window.scrollTo(0,0);
 }
 async function dBack(){
@@ -1035,6 +1042,7 @@ document.querySelector("nav").addEventListener("click",ev=>{const a=ev.target.cl
 window.addEventListener("hashchange",()=>{let h="";try{h=location.hash.slice(1);}catch(e){}if(VIEWS[h]&&h!==VIEW)go(h);});
 render();
 initStore().then(()=>{paintStatus();render();});
+checkUpdate();
 </script>
 </body>
 </html>
