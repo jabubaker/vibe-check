@@ -47,8 +47,8 @@ p{margin:0}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--prev);flex:none;border:1px solid var(--edge)}
 .dot.ok{background:var(--matcha)} .dot.dev{background:var(--sun)}
 nav{position:sticky;top:8px;z-index:4;background:var(--surface);border:2px solid var(--edge);border-radius:18px;padding:5px;box-shadow:4px 4px 0 var(--shadow)}
-nav div{display:flex;gap:3px}
-nav a{flex:1;text-align:center;padding:6px 2px;border-radius:12px;text-decoration:none;color:var(--muted);font-weight:700;font-size:.68rem;white-space:nowrap;border:2px solid transparent;display:flex;flex-direction:column;gap:1px;align-items:center}
+nav div{display:flex;gap:1px}
+nav a{flex:1 1 auto;min-width:0;text-align:center;padding:6px 3px;letter-spacing:-.01em;border-radius:12px;text-decoration:none;color:var(--muted);font-weight:700;font-size:clamp(.6rem,2.7vw,.68rem);white-space:nowrap;border:2px solid transparent;display:flex;flex-direction:column;gap:1px;align-items:center}
 nav a i{font-style:normal;font-size:1.25rem;line-height:1.2}
 nav a[aria-current="page"]{background:var(--sun);color:var(--on);border-color:var(--edge)}
 .card{background:var(--surface);border:2px solid var(--edge);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px;box-shadow:4px 4px 0 var(--shadow)}
@@ -136,6 +136,26 @@ td.num,th.num{text-align:right}
 .note{white-space:pre-wrap;overflow-wrap:anywhere}
 footer{font-size:.8125rem;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:12px;font-size:.9rem;font-weight:500;display:none;z-index:5;max-width:calc(100% - 32px);text-align:center}
+/* mood log */
+.dsteps{display:flex;gap:4px}
+.dsteps span{flex:1;height:7px;border-radius:4px;background:var(--line)}
+.dsteps span.done{background:var(--chart)} .dsteps span.cur{background:var(--pink)}
+.quote{border:2px solid var(--edge);border-left-width:8px;border-radius:14px;padding:10px 12px;background:var(--bg);font-weight:500;overflow-wrap:anywhere}
+.tbox{border-top:2px dotted var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.fcard{border:2px solid var(--edge);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+.emogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.emogrid button{text-align:left}
+.dlist{display:grid;gap:8px}
+.dcard{display:flex;gap:10px;text-align:left;font-weight:400;align-items:flex-start;width:100%}
+.dcard.on{background:var(--matcha);color:var(--on)}
+.dcard .dn{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid currentColor;display:grid;place-items:center;font-weight:700;font-family:var(--display)}
+.dcard b{display:block;font-family:var(--display);font-weight:600}
+.dcard .d1{display:block}.dcard .d2{display:block;font-size:.8125rem;opacity:.85;margin-top:3px}
+.hintb{display:inline-block;background:var(--sun);color:var(--on);border:1.5px solid var(--edge);border-radius:999px;font-family:var(--body);font-size:.72rem;padding:0 7px;vertical-align:middle}
+button.chip{cursor:pointer;box-shadow:none;background:var(--surface)}
+input[type=range]{width:100%;accent-color:var(--chart);height:30px;margin:2px 0}
+input[type=range].unset{opacity:.45}
+.pct{font-family:var(--display);font-size:1.3rem;font-variant-numeric:tabular-nums}
 /* calm */
 .mascot{font-size:2.6rem;line-height:1;flex:none}
 .ladder{display:flex;flex-wrap:wrap;gap:6px}
@@ -161,7 +181,7 @@ footer{font-size:.8125rem;color:var(--muted)}
     <div class="status" id="status"><span class="dot"></span><span>Opening your journal</span></div>
   </header>
   <nav aria-label="Sections"><div>
-  <a href="#today"><i aria-hidden="true">🦊</i>Today</a><a href="#move"><i aria-hidden="true">🥊</i>Move</a><a href="#calm"><i aria-hidden="true">🔔</i>Calm</a><a href="#scales"><i aria-hidden="true">📝</i>Check-ups</a><a href="#trends"><i aria-hidden="true">📈</i>Trends</a><a href="#setup"><i aria-hidden="true">⚙️</i>Setup</a>
+  <a href="#today"><i aria-hidden="true">🦊</i>Today</a><a href="#move"><i aria-hidden="true">🥊</i>Move</a><a href="#calm"><i aria-hidden="true">🔔</i>Calm</a><a href="#log"><i aria-hidden="true">💭</i>Thoughts</a><a href="#scales"><i aria-hidden="true">📝</i>Check-ups</a><a href="#trends"><i aria-hidden="true">📈</i>Trends</a><a href="#setup"><i aria-hidden="true">⚙️</i>Setup</a>
 </div></nav>
   <div id="banner"></div>
   <main id="main" class="wrap" style="padding:0"></main>
@@ -688,6 +708,222 @@ function calmTrend(){
       ${rated.length?`<div class="tile"><div class="k">Felt calmer after</div><div class="v">${calmer} of ${rated.length}</div></div>`:""}</div></section>`;
 }
 
+/* ---------- daily mood log: event, feelings, thoughts, thinking traps, talk back ---------- */
+// The emotion groups and words follow the paper log so the PDF lines up with what the therapist expects.
+const EMO=[
+ ["sad","Sad",["blue","depressed","down","unhappy"],"😢"],
+ ["anx","Anxious",["worried","panicky","nervous","frightened"],"😰"],
+ ["gui","Guilty",["remorseful","bad","ashamed"],"😔"],
+ ["inf","Inferior",["worthless","inadequate","defective","incompetent"],"😞"],
+ ["lon","Lonely",["unloved","unwanted","rejected","alone","abandoned"],"🥺"],
+ ["emb","Embarrassed",["foolish","humiliated","self-conscious"],"😳"],
+ ["hop","Hopeless",["discouraged","pessimistic","despairing"],"😩"],
+ ["fru","Frustrated",["stuck","thwarted","defeated"],"😤"],
+ ["ang","Angry",["mad","resentful","annoyed","irritated","upset"],"😠"],
+ ["oth","Other",[],"💭"]
+];
+const EMK={};EMO.forEach(e=>EMK[e[0]]=e);
+// Thinking traps, explained in our own words. The number is what goes in the PDF's Distortions column.
+// [code, number, name, what it is, sounds like, ask yourself, how to talk back, words that hint at it]
+const TRAPS=[
+ ["1",1,"All-or-Nothing Thinking","Only two options: perfect or a total fail. No in-between.","If I don't get an A, I'm a failure.","Is there a middle ground I'm skipping?","Look for the grey: what would 70% look like? Partly good still counts.",/\b(perfect|totally|completely|ruined|failure|either)\b/i],
+ ["2",2,"Overgeneralization","One bad moment turns into “always” or “never.”","I always mess everything up.","Is it really always? Can I think of one time it didn't happen?","Swap “always” or “never” for what's actually true, like “sometimes” or “this time.”",/\b(always|never|every ?time|everyone|everybody|no ?one|nobody|nothing ever)\b/i],
+ ["3",3,"Mental Filter","Zooming in on one bad detail until it's all you can see.","The whole day was ruined because of that one comment.","What else happened that I'm not looking at?","Name two other things that happened, including anything that went okay.",/\b(whole (day|thing|week)|all I can think|can't stop thinking)\b/i],
+ ["4",4,"Discounting the Positive","Good things “don't count.”","They only said that to be nice.","Would I let a friend brush off a compliment like that?","Let the good thing count: what does it actually say about you?",/\b(doesn'?t count|only (said|because)|just being nice|got lucky|anyone could)\b/i],
+ ["5m",5,"Mind-Reading","Being sure you know what someone thinks about you, without proof.","She thinks I'm weird.","Did they actually say that, or am I guessing?","List other reasons they might have acted that way. Could you ask them?",/\b(thinks?|hates?|judg\w*|laughing at|annoyed (with|at)|mad at) me\b|\b(they|she|he|everyone|people) (think|thinks|must think)\b/i],
+ ["5f",5,"Fortune-Telling","Predicting it'll go badly, as if it's already decided.","I'm going to bomb this test.","Do I actually know the future, or does it just feel that way?","What's the most likely outcome, not the worst one? What would you do if it did happen?",/\b(will|won'?t|going to|gonna|never going)\b/i],
+ ["6",6,"Magnification / Minimization","Making a mistake huge, or shrinking what you did well.","Everyone saw. This is a disaster.","How much will this matter in a week? In a year?","Put it to scale: what size is this really, 1 to 10?",/\b(disaster|terrible|worst|awful|end of the world|humiliat\w*|everyone saw)\b/i],
+ ["7",7,"Emotional Reasoning","If I feel it, it must be true.","I feel stupid, so I must be stupid.","Is this a fact, or a feeling?","Feelings are real, but they're not proof. What are the facts?",/\bI feel (like )?(a |an |so |such )?\w+/i],
+ ["8",8,"Should Statements","Strict rules with should, must or have to, for you or someone else.","I should be over this by now.","Is there a kinder way to say it?","Try “I'd like to” or “it would be nice if” instead of “I should.”",/\b(should|shouldn'?t|must|mustn'?t|have to|has to|ought)\b/i],
+ ["9",9,"Labeling","Calling yourself (or someone) a name instead of describing what happened.","I'm such a loser.","What did I actually do? (Not: who am I?)","Describe the action, not the person: “I made a mistake,” not “I'm an idiot.”",/\b(loser|idiot|stupid|failure|pathetic|dumb|jerk|ugly|worthless|weird|freak)\b/i],
+ ["10s",10,"Self-Blame","Taking all the blame for something that wasn't all on you.","It's my fault they're fighting.","What other things or people played a part?","Split it up: how much was really yours, and how much wasn't?",/\b(my fault|because of me|I ruined|I caused|I made (them|him|her|it))\b/i],
+ ["10o",10,"Other-Blame","Putting it all on someone else and missing your part, or what you can do.","It's all her fault I'm upset.","Is there something I can do about it?","What part can you control, even a small one?",/\b(their fault|his fault|her fault|because of (them|him|her)|(they|he|she) made me)\b/i]
+];
+const TRAP={};TRAPS.forEach(t=>TRAP[t[0]]=t);
+const DSTEPS=["What happened","Feelings","Thoughts","Thinking traps","Talk back","After"];
+Object.assign(UI,{dml:null,dd:null,pdfAll:null});
+const pctTxt=v=>v==null?"–":v+"%";
+const distNums=codes=>[...new Set((codes||[]).map(c=>TRAP[c]&&TRAP[c][1]).filter(Boolean))].sort((a,b)=>a-b);
+function slider(path,val,label,hint){const id="r-"+path.replace(/:/g,"-");
+  return `<div><div class="row between" style="flex-wrap:nowrap"><label class="lab" for="${id}" style="margin:0">${label}</label><b class="pct" id="v-${id}">${pctTxt(val)}</b></div>
+    <input type="range" min="0" max="100" step="5" id="${id}" data-r="${path}" value="${val==null?50:val}" class="${val==null?"unset":""}" aria-valuetext="${val==null?"not rated":val+" percent"}">
+    <div class="row between small muted"><span>0 · not at all</span><span>100 · totally</span></div>${hint?`<p class="small muted">${hint}</p>`:""}</div>`;}
+function setP(o,path,v){const ks=path.split(":");let x=o;for(let i=0;i<ks.length-1;i++){x=x[ks[i]];if(x==null)return;}x[ks[ks.length-1]]=v;}
+function newLog(){const ts=Date.now();UI.dd={t:"d",ts,upd:ts,event:"",emo:{},other:"",thoughts:[],done:false};UI.dml={id:"d-"+ts.toString(36),step:0,i:0};}
+async function dSave(){const d=UI.dd;d.upd=Date.now();return saveDoc(UI.dml.id,JSON.parse(JSON.stringify(d)));}
+const trapHints=txt=>TRAPS.filter(t=>t[7].test(txt||"")).map(t=>t[0]);
+const quote=(t,i,showTraps)=>`<div class="quote"><span class="small muted">Thought ${i+1} · you believed it ${pctTxt(t.b)}</span><br>“${esc(t.n)}”${showTraps&&t.dist&&t.dist.length?`<div class="chips" style="margin-top:6px">${t.dist.map(c=>`<span class="chip">${TRAP[c][1]} · ${TRAP[c][2]}</span>`).join("")}</div>`:""}</div>`;
+
+function viewLog(){return UI.dml?viewWizard():viewLogHome();}
+function viewWizard(){
+  const w=UI.dml,d=UI.dd,st=w.step,n=d.thoughts.length;
+  if(st===6) return viewLogDone();
+  const head=`<div class="dsteps" aria-hidden="true">${DSTEPS.map((x,i)=>`<span class="${i<st?"done":i===st?"cur":""}"></span>`).join("")}</div>
+    <p class="small muted">Step ${st+1} of 6 · ${DSTEPS[st]}${(st===3||st===4)&&n>1?` · thought ${w.i+1} of ${n}`:""}</p>`;
+  let body="",next="Next →";
+  if(st===0){
+    body=`<div><h2>What happened?</h2><p class="muted small">Describe the upsetting moment in a sentence or two. Stick to the facts: where, when, who, what.</p></div>
+      <textarea data-tx="event" rows="3" aria-label="What happened" placeholder="My friend left me on read after I asked about the weekend.">${esc(d.event)}</textarea>`;
+  }else if(st===1){
+    const sel=EMO.filter(e=>d.emo[e[0]]);
+    body=`<div><h2>How are you feeling?</h2><p class="muted small">Tap every feeling that fits. Then slide to show how strong it is right now.</p></div>
+      <div class="emogrid">${EMO.map(e=>`<button data-emo="${e[0]}" class="${d.emo[e[0]]?"on":""}" aria-pressed="${!!d.emo[e[0]]}">${e[3]} ${e[1]}</button>`).join("")}</div>
+      ${sel.map(e=>{const k=e[0],v=d.emo[k];return `<div class="fcard"><h3>${e[3]} ${e[1]}</h3>
+        ${e[2].length?`<div><p class="small muted" style="margin-bottom:6px">Any of these words fit better? (optional)</p><div class="chips">${e[2].map(x=>`<button class="chip" data-ew="${k}|${x}" aria-pressed="${v.w.includes(x)}" style="${v.w.includes(x)?"background:var(--matcha);color:var(--on)":""}">${x}</button>`).join("")}</div></div>`
+          :`<input type="text" data-tx="other" maxlength="60" placeholder="What's the feeling?" value="${esc(d.other)}" aria-label="Other feeling">`}
+        ${slider("emo:"+k+":b",v.b,"How strong right now?")}
+        ${slider("emo:"+k+":g",v.g,"Goal: where would you like it to be? (optional)","Realistic, not zero. Some feelings are useful in small amounts.")}</div>`;}).join("")}`;
+  }else if(st===2){
+    body=`<div><h2>What's going through your mind?</h2><p class="muted small">Write each negative thought as a sentence, exactly how it sounds in your head. Then rate how much you believe it. Get them all out, one per box.</p></div>
+      ${d.thoughts.map((t,i)=>`<div class="tbox"><div class="row between"><b>Thought ${i+1}</b>${n>1?`<button class="quiet" data-tdel="${i}">Remove</button>`:""}</div>
+        <textarea data-tx="thoughts:${i}:n" rows="2" aria-label="Thought ${i+1}" placeholder="${i===0?"She's ignoring me because I'm annoying.":"Another thought…"}">${esc(t.n)}</textarea>
+        ${slider("thoughts:"+i+":b",t.b,"How much do you believe it?")}</div>`).join("")}
+      <div class="row"><button data-tadd="1">+ Add another thought</button></div>`;
+    next="Next: find the traps →";
+  }else if(st===3){
+    const t=d.thoughts[w.i],hints=trapHints(t.n),on=t.dist||[];
+    body=`${quote(t,w.i)}
+      <div><h2>Which thinking traps are in it?</h2><p class="muted small">Thinking traps (therapists call them cognitive distortions) are patterns that make thoughts feel truer than they are. Tap every one that fits. Most thoughts have two or three.</p></div>
+      ${hints.length?`<p class="small">💡 Words in your thought suggest: <strong>${hints.map(c=>TRAP[c][2]).join(", ")}</strong>. Check if they fit.</p>`:""}
+      <div class="dlist">${TRAPS.map(x=>{const sel=on.includes(x[0]);return `<button class="dcard${sel?" on":""}" data-trap="${x[0]}" aria-pressed="${sel}">
+        <span class="dn">${x[1]}</span><span><b>${x[2]}${hints.includes(x[0])?' <span class="hintb">💡 might fit</span>':""}</b><span class="d1">${x[3]}</span>
+        <span class="d2">Sounds like: “${x[4]}”</span><span class="d2">Ask yourself: ${x[5]}</span></span></button>`;}).join("")}</div>`;
+    next=w.i<n-1?"Next thought →":"Next: talk back →";
+  }else if(st===4){
+    const t=d.thoughts[w.i],tips=(t.dist||[]).map(c=>TRAP[c]);
+    body=`${quote(t,w.i,true)}
+      <div><h2>Talk back to it</h2><p class="muted small">Write a more balanced thought: something true that you can actually believe. Tip: what would you say to a friend who had this thought?</p></div>
+      ${tips.length?`<div class="fcard">${tips.map(x=>`<p class="small"><strong>${x[2]}:</strong> ${x[6]}</p>`).join("")}</div>`:""}
+      <textarea data-tx="thoughts:${w.i}:p" rows="3" aria-label="Balanced thought" placeholder="She might just be busy. She replied fast yesterday.">${esc(t.p||"")}</textarea>
+      ${slider("thoughts:"+w.i+":pb",t.pb,"How much do you believe the new thought?","A good one is above 50%. If it isn't, tweak the words until it feels true.")}
+      <div class="fcard"><p style="font-weight:500">Now read the negative thought again: “${esc(t.n)}”</p>
+      ${slider("thoughts:"+w.i+":a",t.a,"How much do you believe it now?","It was "+pctTxt(t.b)+". Any drop counts.")}</div>`;
+    next=!(t.p||"").trim()?"Skip this one →":w.i<n-1?"Next thought →":"Next →";
+  }else if(st===5){
+    body=`<div><h2>How do you feel now?</h2><p class="muted small">Rate each feeling one more time.</p></div>
+      ${EMO.filter(e=>d.emo[e[0]]).map(e=>{const v=d.emo[e[0]];return `<div class="fcard"><h3>${e[3]} ${e[0]==="oth"&&d.other?esc(d.other):e[1]}</h3>${slider("emo:"+e[0]+":a",v.a,"How strong now?","Before: "+pctTxt(v.b)+(v.g!=null?" · goal: "+pctTxt(v.g):""))}</div>`;}).join("")}`;
+    next="Save log ✓";
+  }
+  return `<section class="card">${head}${body}
+    <div class="sticky row between"><button data-dback="1">${st===0?"Save & close":"← Back"}</button><button class="primary" data-dnext="1">${next}</button></div></section>`;
+}
+function viewLogDone(){
+  const d=UI.dd;
+  return `<section class="card"><h2>Logged. Nice work untangling that. 🧶</h2>
+    <div><p class="lab">Feelings</p>${EMO.filter(e=>d.emo[e[0]]).map(e=>{const v=d.emo[e[0]];return `<p>${e[3]} ${e[0]==="oth"&&d.other?esc(d.other):e[1]}: <strong>${pctTxt(v.b)} → ${pctTxt(v.a)}</strong></p>`;}).join("")}</div>
+    <div><p class="lab">Thoughts</p>${d.thoughts.map((t,i)=>`<p class="small">${i+1}. “${esc(t.n)}” <strong>${pctTxt(t.b)} → ${pctTxt(t.a)}</strong></p>`).join("")}</div>
+    <p class="small muted">It's saved. You can download it for your therapist from the Thoughts tab whenever you like.</p>
+    <div class="row"><button class="primary" data-dclose="1">Done</button></div></section>`;
+}
+function viewLogHome(){
+  const all=entries("d").slice().reverse(),drafts=all.filter(e=>!e.done),done=all.filter(e=>e.done),P=Store.docs.prefs||{},last=P.lastPdf||0,fresh=done.filter(e=>(e.upd||e.ts)>last);
+  const useAll=UI.pdfAll!=null?UI.pdfAll:!fresh.length;
+  return `<section class="card"><div><h2>Untangle a thought</h2><p class="muted small">When something upsets you: write what happened, catch the thinking traps, and talk back. About 10 minutes. It saves as you go.</p></div>
+    <div class="row"><button class="primary" data-dnew="1">Start a new log ✍️</button></div></section>
+  ${drafts.map(e=>`<section class="card"><div class="row between"><div><h3>Unfinished</h3><p class="small muted">${fmtFull(e.ts)}</p></div><button class="primary" data-dopen="${e.id}">Continue</button></div><p class="note">${esc((e.event||"").slice(0,140))}</p><div>${delBtn(e.id)}</div></section>`).join("")}
+  <section class="card"><div><h2>For your therapist 📄</h2><p class="muted small">Downloads your logs as a PDF in the Daily Mood Log format. It's made on this device and nothing is uploaded.</p></div>
+    <div><label class="lab" for="pdfName">Name on the PDF</label><input type="text" id="pdfName" maxlength="60" value="${esc(P.name||"")}" placeholder="Your name"></div>
+    <div class="pick"><button data-prange="new" class="${!useAll?"on":""}" aria-pressed="${!useAll}">Since last download (${fresh.length})</button><button data-prange="all" class="${useAll?"on":""}" aria-pressed="${useAll}">All logs (${done.length})</button></div>
+    <div class="row"><button class="primary" data-pdf="1" ${(useAll?done:fresh).length?"":"disabled"}>Download PDF</button></div>
+    <p class="small muted">${last?"Last downloaded "+fmtFull(last)+".":"Not downloaded yet."}${drafts.length?" Unfinished logs aren't included.":""}</p></section>
+  <section class="card"><h2>Past logs</h2>${done.length?done.map(e=>`<div class="entry"><div class="row between"><span class="small muted">${fmtFull(e.ts)}</span><span class="row">${UI.confirm===e.id?"":`<button class="quiet" data-dopen="${e.id}">Open</button>`}${delBtn(e.id)}</span></div>
+      <p class="note">${esc((e.event||"").slice(0,160))}</p><p class="small muted">${e.thoughts.length} thought${e.thoughts.length===1?"":"s"} · ${EMO.filter(x=>e.emo&&e.emo[x[0]]).map(x=>x[3]).join(" ")}</p></div>`).join("")
+    :'<p class="muted">Your finished logs show up here.</p>'}</section>`;
+}
+async function dNext(){
+  const w=UI.dml,d=UI.dd;
+  if(w.step===0){if(!d.event.trim())return toast("Write a sentence about what happened first.");w.step=1;}
+  else if(w.step===1){const ks=Object.keys(d.emo);if(!ks.length)return toast("Tap at least one feeling.");
+    if(ks.some(k=>d.emo[k].b==null))return toast("Slide “How strong right now?” for each feeling.");
+    if(d.emo.oth&&!d.other.trim())return toast("Type what the other feeling is.");
+    w.step=2;if(!d.thoughts.length)d.thoughts.push({n:"",b:null,dist:[]});}
+  else if(w.step===2){const keep=d.thoughts.filter(t=>t.n.trim());if(!keep.length)return toast("Write at least one thought.");
+    if(keep.some(t=>t.b==null))return toast("Slide “How much do you believe it?” for each thought.");d.thoughts=keep;w.step=3;w.i=0;}
+  else if(w.step===3){if(w.i<d.thoughts.length-1)w.i++;else{w.step=4;w.i=0;}}
+  else if(w.step===4){const t=d.thoughts[w.i];
+    if((t.p||"").trim()&&(t.pb==null||t.a==null))return toast("Slide both bars to rate them.");
+    if(w.i<d.thoughts.length-1)w.i++;else w.step=5;}
+  else if(w.step===5){if(Object.values(d.emo).some(e=>e.a==null))return toast("Rate each feeling one more time.");d.done=true;w.step=6;}
+  await dSave();render();window.scrollTo(0,0);
+}
+async function dBack(){
+  const w=UI.dml,d=UI.dd;
+  if(w.step===0){if(d.event.trim())await dSave();UI.dml=null;UI.dd=null;}
+  else if((w.step===3||w.step===4)&&w.i>0)w.i--;
+  else if(w.step===4){w.step=3;w.i=d.thoughts.length-1;}
+  else if(w.step===5){w.step=4;w.i=d.thoughts.length-1;}
+  else w.step--;
+  render();window.scrollTo(0,0);
+}
+
+/* ---------- PDF in the Daily Mood Log layout (landscape letter, page 1 rows 1-5, continued page rows 6-10 + key) ---------- */
+function loadJsPDF(){if(window.jspdf)return Promise.resolve();return new Promise((ok,no)=>{const s=document.createElement("script");
+  s.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";s.onload=ok;s.onerror=()=>no(new Error("load"));document.head.appendChild(s);});}
+const pdfText=s=>String(s??"").replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,"-").replace(/…/g,"...").replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g,"").trim();
+const KEY=[[1,"All-or-Nothing Thinking.","Only two options: perfect or total failure."],[2,"Overgeneralization.","One bad moment becomes \"always\" or \"never.\""],
+ [3,"Mental Filter.","Fixing on one negative detail."],[4,"Discounting the Positive.","Good things \"don't count.\""],
+ [5,"Jumping to Conclusions.","Assuming the worst without evidence.",["Mind-Reading. Being sure what others think of you.","Fortune-Telling. Predicting things will go badly."]],
+ [6,"Magnification and Minimization.","Blowing things up or shrinking them."],[7,"Emotional Reasoning.","\"I feel it, so it must be true.\""],
+ [8,"Should Statements.","Rigid shoulds, musts and have-tos."],[9,"Labeling.","Name-calling instead of describing what happened."],
+ [10,"Blame.","Finding fault instead of solving the problem.",["Self-Blame. Taking all the blame for something not all yours.","Other-Blame. Blaming others and missing your own part."]]];
+function buildPDF(logs,name){
+  const {jsPDF}=window.jspdf,doc=new jsPDF({orientation:"landscape",unit:"pt",format:"letter"});
+  const W=792,H=612,M=36,IW=W-2*M,BOT=H-44,COLS=[228,50,50,111,228,53];
+  const day=ts=>new Date(ts).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"});
+  const font=(sz,b)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);};
+  const footer=L=>{font(6.5);doc.setTextColor(90);doc.text(pdfText("Daily Mood Log format copyright 1984 David D. Burns, M.D. Filled in by "+(name||"the client")+" in Vibe Check. Log date: "+day(L.ts)+"."),M,H-24);doc.setTextColor(0);};
+  const title=(t,y)=>{doc.setFont("times","bold");doc.setFontSize(13);doc.text(t,W/2,y,{align:"center"});};
+  const thead=y=>{font(8,1);let x=M;["Negative Thoughts","% Before","% After","Distortions","Positive Thoughts","% Belief"].forEach((h,i)=>{doc.line(x,y,x+COLS[i],y);if(i)doc.line(x,y,x,y+16);doc.text(h,x+COLS[i]/2,y+11,{align:"center"});x+=COLS[i];});doc.line(M,y+16,M+IW,y+16);return y+16;};
+  function rowLayout(t){font(8.5);const nt=t?doc.splitTextToSize(pdfText(t.n),COLS[0]-22):[],pt=t?doc.splitTextToSize(pdfText(t.p||""),COLS[4]-8):[];return {nt,pt,need:Math.max(nt.length,pt.length)*10.5+12};}
+  function row(t,i,y,h){let x=M;const xs=COLS.map(c=>{const v=x;x+=c;return v;});
+    [xs[1],xs[2],xs[3],xs[4],xs[5]].forEach(v=>doc.line(v,y,v,y+h));doc.line(M,y+h,M+IW,y+h);
+    font(8,1);doc.text((i+1)+".",xs[0]+4,y+11);if(!t)return;const L=rowLayout(t);font(8.5);
+    doc.text(L.nt,xs[0]+18,y+11,{lineHeightFactor:1.24});doc.text(L.pt,xs[4]+4,y+11,{lineHeightFactor:1.24});
+    font(10);const mid=y+h/2+3.5,c=(v,k)=>{if(v!=null)doc.text(v+"%",xs[k]+COLS[k]/2,mid,{align:"center"});};c(t.b,1);c(t.a,2);c(t.pb,5);
+    const dn=distNums(t.dist).join(", ");if(dn)doc.text(doc.splitTextToSize(dn,COLS[3]-8),xs[3]+COLS[3]/2,mid,{align:"center"});}
+  function key(y){const half=IW/2,hs=[14,14,14,14,32],top=y;font(8.5,1);doc.rect(M,y,IW,16);doc.text("Checklist of Cognitive Distortions",W/2,y+11,{align:"center"});y+=16;
+    for(let r=0;r<5;r++){const h=hs[r];[KEY[r],KEY[r+5]].forEach((k,s)=>{const x=M+s*half;doc.rect(x,y,half,h);let cx=x+5;font(7,1);doc.text(k[0]+".  "+k[1],cx,y+9.5);cx+=doc.getTextWidth(k[0]+".  "+k[1])+3;font(7);doc.text(k[2],cx,y+9.5);
+      if(k[3])k[3].forEach((sub,j)=>{const p=sub.indexOf(". ")+1;font(7,1);doc.text("•  "+sub.slice(0,p),x+16,y+19.5+j*9);const bw=doc.getTextWidth("•  "+sub.slice(0,p));font(7);doc.text(sub.slice(p),x+16+bw+2,y+19.5+j*9);});});y+=h;}
+    return y;}
+  logs.forEach((L,li)=>{
+    if(li)doc.addPage();doc.setLineWidth(.6);doc.setDrawColor(0);doc.setTextColor(0);
+    title("Daily Mood Log",34);
+    font(9);doc.text("Client Name:",M,59);doc.rect(M+58,47,250,17);doc.text(pdfText(name),M+62,59);
+    doc.text("Date:",W-M-176,59);doc.rect(W-M-150,47,150,17);doc.text(day(L.ts),W-M-146,59);
+    doc.text("Upsetting Event:",M,84);const ex=M+76,ew=W-M-ex;const ev=doc.splitTextToSize(pdfText(L.event),ew-8),eh=Math.max(24,ev.length*11+9);doc.rect(ex,71,ew,eh);doc.text(ev,ex+4,83);
+    // emotions table: two halves, Emotions | % Before | % Goal | % After
+    let y=71+eh+12;const half=IW/2,pc=42,ec=half-3*pc,rh=16;
+    [0,1].forEach(s=>{const x0=M+s*half;font(8,1);doc.rect(x0,y,half,14);[["Emotions",ec],["% Before",pc],["% Goal",pc],["% After",pc]].reduce((x,[h,wd],i)=>{if(i)doc.line(x,y,x,y+14+5*rh);doc.text(h,x+wd/2,y+10,{align:"center"});return x+wd;},x0);
+      for(let r=0;r<5;r++){const e=EMO[s*5+r],k=e[0],v=(L.emo||{})[k],yy=y+14+r*rh;doc.rect(x0,yy,half,rh);let cx=x0+4;const by=yy+rh/2+2.4;
+        if(k==="oth"){font(7.5);doc.text("Other"+(v&&L.other?": "+pdfText(L.other):""),cx,by);}
+        else [[e[1],1,!!v]].concat(e[2].map(wd=>[wd,0,!!(v&&v.w&&v.w.includes(wd))])).forEach(([wd,b,on])=>{font(6.6,b);doc.text(wd,cx,by);cx+=doc.getTextWidth(wd)+2;doc.rect(cx,by-5,5.2,5.2);if(on){doc.line(cx+.6,by-4.4,cx+4.6,by-.4);doc.line(cx+4.6,by-4.4,cx+.6,by-.4);}cx+=9;});
+        if(v){font(9);[v.b,v.g,v.a].forEach((p,j)=>{if(p!=null)doc.text(p+"%",x0+ec+j*pc+pc/2,by+.5,{align:"center"});});}}});
+    y+=14+5*rh+14;
+    // thoughts: pad to 10 rows like the paper form; rows 1-5 on page 1, the rest on continued pages, then the key
+    const ts=L.thoughts.slice();while(ts.length<10)ts.push(null);
+    y=thead(y);const base=Math.min(66,Math.max(44,(BOT-y)/5));let i=0;
+    while(i<5){const h=Math.max(base,rowLayout(ts[i]).need);if(y+h>BOT&&i>0)break;row(ts[i],i,y,h);y+=h;i++;}
+    footer(L);
+    while(i<ts.length){doc.addPage();title("Daily Mood Log (cont'd)",34);y=thead(46);
+      while(i<ts.length){const h=Math.max(base,rowLayout(ts[i]).need);if(y+h>BOT)break;row(ts[i],i,y,h);y+=h;i++;}
+      if(i>=ts.length&&y+14+16+88>BOT+8){footer(L);doc.addPage();title("Daily Mood Log (cont'd)",34);y=34;}
+      if(i>=ts.length)key(y+14);footer(L);}
+  });
+  return doc;
+}
+async function downloadPDF(){
+  const P=Store.docs.prefs||{},done=entries("d").filter(e=>e.done),last=P.lastPdf||0,fresh=done.filter(e=>(e.upd||e.ts)>last);
+  const useAll=UI.pdfAll!=null?UI.pdfAll:!fresh.length,logs=useAll?done:fresh;
+  if(!logs.length)return toast("No finished logs to put in the PDF yet.");
+  try{await loadJsPDF();}catch(e){return toast("Couldn't load the PDF maker. Check your internet and try again.");}
+  let doc;try{doc=buildPDF(logs,(P.name||"").trim());}catch(e){console.error(e);return toast("Something went wrong making the PDF.");}
+  const ymd=ts=>{const d=new Date(ts);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+  const nm=(P.name||"").trim().replace(/[^A-Za-z0-9]+/g,"-");
+  doc.save("Daily-Mood-Log"+(nm?"_"+nm:"")+"_"+ymd(logs[0].ts)+(logs.length>1?"_to_"+ymd(logs[logs.length-1].ts):"")+".pdf");
+  await saveDoc("prefs",Object.assign({},Store.docs.prefs||{},{lastPdf:Date.now()}));UI.pdfAll=null;
+  toast("PDF downloaded: "+logs.length+" log"+(logs.length>1?"s":""));render();
+}
+
 /* ---------- setup ---------- */
 function viewSetup(){
   return `<section class="card"><h2>Weekly rewards</h2><p class="small muted">What a full week of stamps earns. Leave one empty for no reward.</p>
@@ -702,10 +938,10 @@ function viewSetup(){
 async function copyText(txt,ok){try{await navigator.clipboard.writeText(txt);toast(ok);}catch(e){$("#restore").value=txt;toast("Copying was blocked. The text is in the box; select and copy it.");}}
 
 /* ---------- render + events ---------- */
-const VIEWS={today:viewToday,move:viewMove,calm:viewCalm,scales:viewScales,trends:viewTrends,setup:viewSetup};
+const VIEWS={today:viewToday,move:viewMove,calm:viewCalm,log:viewLog,scales:viewScales,trends:viewTrends,setup:viewSetup};
 let VIEW=null;
 function route(){if(VIEW)return VIEW;let h="";try{h=location.hash.slice(1);}catch(e){}return VIEWS[h]?h:"today";}
-function go(v){if(!VIEWS[v])return;if(v!=="calm"){if(UI.sess)endSess(false);UI.cres=null;}if(v!=="scales"){UI.taking=null;UI.result=null;}else if(route()==="scales")UI.result=null;VIEW=v;UI.confirm=null;try{if(location.hash.slice(1)!==v)location.hash=v;}catch(e){}render();try{window.scrollTo(0,0);}catch(e){}}
+function go(v){if(!VIEWS[v])return;if(v!=="log"&&UI.dml){if(UI.dd.event.trim())dSave();UI.dml=null;UI.dd=null;}if(v!=="calm"){if(UI.sess)endSess(false);UI.cres=null;}if(v!=="scales"){UI.taking=null;UI.result=null;}else if(route()==="scales")UI.result=null;VIEW=v;UI.confirm=null;try{if(location.hash.slice(1)!==v)location.hash=v;}catch(e){}render();try{window.scrollTo(0,0);}catch(e){}}
 function render(){
   const r=route();
   document.querySelectorAll("nav a").forEach(a=>a.getAttribute("href")==="#"+r?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
@@ -724,6 +960,19 @@ main.addEventListener("click",async ev=>{
   if(b.dataset.lv!=null){keepNote();const f=UI.fam,lv=+b.dataset.lv,cur=levelOf(f);UI.sel=UI.sel.filter(x=>WORD[x].f!==f);if(cur!==lv)UI.sel.push(f+"-"+lv);render();}
   else if(b.id==="saveCheck"){b.disabled=true;const ts=Date.now();
     if(await saveDoc("c-"+ts.toString(36),{t:"c",ts,emotions:UI.sel.slice(),note:($("#note").value||"").trim().slice(0,4000)})){UI.sel=[];UI.fam=null;UI.note="";toast("Snapshot saved 📸");}render();}
+  else if(b.dataset.dnew){newLog();render();window.scrollTo(0,0);}
+  else if(b.dataset.dopen){const d=Store.docs[b.dataset.dopen];if(d){UI.dd=JSON.parse(JSON.stringify(d));UI.dd.thoughts=UI.dd.thoughts||[];UI.dd.emo=UI.dd.emo||{};UI.dml={id:b.dataset.dopen,step:0,i:0};render();window.scrollTo(0,0);}}
+  else if(b.dataset.dnext){dNext();}
+  else if(b.dataset.dback){dBack();}
+  else if(b.dataset.dclose){UI.dml=null;UI.dd=null;render();window.scrollTo(0,0);}
+  else if(b.dataset.emo){const k=b.dataset.emo,d=UI.dd;if(d.emo[k])delete d.emo[k];else d.emo[k]={w:[],b:null,g:null,a:null};render();}
+  else if(b.dataset.ew){const [k,x]=b.dataset.ew.split("|"),e=UI.dd.emo[k];if(e){e.w=e.w.includes(x)?e.w.filter(y=>y!==x):e.w.concat(x);render();}}
+  else if(b.dataset.tadd){UI.dd.thoughts.push({n:"",b:null,dist:[]});render();const tas=document.querySelectorAll('textarea[data-tx$=":n"]');if(tas.length)tas[tas.length-1].focus();}
+  else if(b.dataset.tdel!=null){UI.dd.thoughts.splice(+b.dataset.tdel,1);render();}
+  else if(b.dataset.trap){const t=UI.dd.thoughts[UI.dml.i],c=b.dataset.trap;t.dist=t.dist||[];t.dist=t.dist.includes(c)?t.dist.filter(x=>x!==c):t.dist.concat(c);
+    b.classList.toggle("on");b.setAttribute("aria-pressed",t.dist.includes(c));}
+  else if(b.dataset.prange){UI.pdfAll=b.dataset.prange==="all";render();}
+  else if(b.dataset.pdf){b.disabled=true;await downloadPDF();}
   else if(b.dataset.cpick){UI.calm[b.dataset.cpick]=+b.dataset.clv;render();}
   else if(b.dataset.cstart){startSess(b.dataset.cstart);}
   else if(b.dataset.cstop){endSess(false);}
@@ -760,15 +1009,18 @@ main.addEventListener("click",async ev=>{
   else if(b.id==="copyBackup"){copyText(JSON.stringify(Store.docs),"Backup copied. Paste it somewhere private.");}
   else if(b.id==="doRestore"){let d;try{d=JSON.parse($("#restore").value);}catch(e){}
     if(!d||typeof d!=="object"||Array.isArray(d)){toast("That is not backup text from this journal.");return;}
-    let n=0;for(const [id,v] of Object.entries(d)){if(/^(scales|prefs|[cqmrk]-[a-z0-9]+)$/.test(id)&&v&&typeof v==="object"){if(await saveDoc(id,v))n++;}}
+    let n=0;for(const [id,v] of Object.entries(d)){if(/^(scales|prefs|[cqmrkd]-[a-z0-9]+)$/.test(id)&&v&&typeof v==="object"){if(await saveDoc(id,v))n++;}}
     toast("Restored "+n+" items");render();}
 });
 main.addEventListener("keydown",ev=>{const g=ev.target.closest&&ev.target.closest(".sec");if(g&&(ev.key===" "||ev.key==="Enter")){ev.preventDefault();pickFamily(g.dataset.f);}});
 main.addEventListener("change",ev=>{const t=ev.target;
   if(t.type==="radio"&&UI.taking){UI.answers[+t.name.slice(1)]=+t.value;paintProgress();}
+  else if(t.id==="pdfName"){saveDoc("prefs",Object.assign({},Store.docs.prefs||{},{name:t.value.trim().slice(0,60)}));}
   else if(t.id==="voicePick"){VOICE=null;saveDoc("prefs",Object.assign({},Store.docs.prefs||{},{voiceName:t.value}));try{speechSynthesis.cancel();speakLine("This is how I'll sound.",()=>{});}catch(e){}}
 });
-main.addEventListener("input",ev=>{const t=ev.target;if(t.id==="note")UI.note=t.value;else if(t.id==="about")UI.about=t.value;});
+function rangeSet(t){const v=+t.value;if(UI.dd)setP(UI.dd,t.dataset.r,v);t.classList.remove("unset");t.setAttribute("aria-valuetext",v+" percent");const l=document.getElementById("v-"+t.id);if(l)l.textContent=v+"%";}
+main.addEventListener("pointerup",ev=>{const t=ev.target;if(t.dataset&&t.dataset.r&&UI.dd)rangeSet(t);});
+main.addEventListener("input",ev=>{const t=ev.target;if(t.dataset&&t.dataset.r&&UI.dd){rangeSet(t);return;}if(t.dataset&&t.dataset.tx&&UI.dd){setP(UI.dd,t.dataset.tx,t.value);return;}if(t.id==="note")UI.note=t.value;else if(t.id==="about")UI.about=t.value;});
 main.addEventListener("submit",ev=>ev.preventDefault());
 main.addEventListener("pointermove",ev=>{const h=ev.target.closest&&ev.target.closest(".hit");document.querySelectorAll(".tip").forEach(x=>x.style.display="none");
   if(h){const tip=h.closest(".chartbox").querySelector(".tip");tip.textContent=h.dataset.tip;tip.style.left=h.dataset.x+"%";tip.style.top=h.dataset.y+"%";tip.style.display="block";}});
