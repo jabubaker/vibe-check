@@ -135,7 +135,7 @@ td.num,th.num{text-align:right}
 .entry{border-top:2px dotted var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px}
 .note{white-space:pre-wrap;overflow-wrap:anywhere}
 footer{font-size:.8125rem;color:var(--muted)}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:12px;font-size:.9rem;font-weight:500;display:none;z-index:5;max-width:calc(100% - 32px);text-align:center}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:12px;font-size:.9rem;font-weight:500;display:none;z-index:5;max-width:calc(100% - 32px);text-align:center}
 /* mood log */
 .dsteps{display:flex;gap:4px}
 .dsteps span{flex:1;height:7px;border-radius:4px;background:var(--line)}
@@ -155,6 +155,8 @@ footer{font-size:.8125rem;color:var(--muted)}
 button.chip{cursor:pointer;box-shadow:none;background:var(--surface)}
 input[type=range]{width:100%;accent-color:var(--chart);height:30px;margin:2px 0}
 input[type=range].unset{opacity:.45}
+input[type=range].need{opacity:1;outline:3px solid var(--warn);outline-offset:5px;border-radius:8px}
+.pct .nr{font-family:var(--body);font-size:.8rem;font-weight:700;color:var(--warn);white-space:nowrap}
 .pct{font-family:var(--display);font-size:1.3rem;font-variant-numeric:tabular-nums}
 /* calm */
 .mascot{font-size:2.6rem;line-height:1;flex:none}
@@ -743,9 +745,14 @@ const TRAP={};TRAPS.forEach(t=>TRAP[t[0]]=t);
 const DSTEPS=["What happened","Feelings","Thoughts","Thinking traps","Talk back","After"];
 Object.assign(UI,{dml:null,dd:null,pdfAll:null});
 const pctTxt=v=>v==null?"–":v+"%";
+// Unrated sliders: outline them, scroll the first into view, and say which one.
+function flagUnset(paths,msg){let first=null;paths.forEach(pa=>{const el=document.querySelector(`[data-r="${pa}"]`);if(el){el.classList.add("need");first=first||el;}});
+  if(first)try{first.scrollIntoView({block:"center",behavior:"smooth"});}catch(e){first.scrollIntoView();}toast(msg);}
+const talkNext=()=>{const w=UI.dml,t=w&&UI.dd.thoughts[w.i];if(!t)return "";return !(t.p||"").trim()?"Skip this one →":w.i<UI.dd.thoughts.length-1?"Next thought →":"Next →";};
+function paintNext(){if(UI.dml&&UI.dml.step===4){const b=document.querySelector("[data-dnext]");if(b)b.textContent=talkNext();}}
 const distNums=codes=>[...new Set((codes||[]).map(c=>TRAP[c]&&TRAP[c][1]).filter(Boolean))].sort((a,b)=>a-b);
 function slider(path,val,label,hint){const id="r-"+path.replace(/:/g,"-");
-  return `<div><div class="row between" style="flex-wrap:nowrap"><label class="lab" for="${id}" style="margin:0">${label}</label><b class="pct" id="v-${id}">${pctTxt(val)}</b></div>
+  return `<div><div class="row between" style="flex-wrap:nowrap"><label class="lab" for="${id}" style="margin:0">${label}</label><b class="pct" id="v-${id}">${val==null?'<span class="nr">not rated yet</span>':val+"%"}</b></div>
     <input type="range" min="0" max="100" step="5" id="${id}" data-r="${path}" value="${val==null?50:val}" class="${val==null?"unset":""}" aria-valuetext="${val==null?"not rated":val+" percent"}">
     <div class="row between small muted"><span>0 · not at all</span><span>100 · totally</span></div>${hint?`<p class="small muted">${hint}</p>`:""}</div>`;}
 function setP(o,path,v){const ks=path.split(":");let x=o;for(let i=0;i<ks.length-1;i++){x=x[ks[i]];if(x==null)return;}x[ks[ks.length-1]]=v;}
@@ -798,7 +805,7 @@ function viewWizard(){
       ${slider("thoughts:"+w.i+":pb",t.pb,"How much do you believe the new thought?","A good one is above 50%. If it isn't, tweak the words until it feels true.")}
       <div class="fcard"><p style="font-weight:500">Now read the negative thought again: “${esc(t.n)}”</p>
       ${slider("thoughts:"+w.i+":a",t.a,"How much do you believe it now?","It was "+pctTxt(t.b)+". Any drop counts.")}</div>`;
-    next=!(t.p||"").trim()?"Skip this one →":w.i<n-1?"Next thought →":"Next →";
+    next=talkNext();
   }else if(st===5){
     body=`<div><h2>How do you feel now?</h2><p class="muted small">Rate each feeling one more time.</p></div>
       ${EMO.filter(e=>d.emo[e[0]]).map(e=>{const v=d.emo[e[0]];return `<div class="fcard"><h3>${e[3]} ${e[0]==="oth"&&d.other?esc(d.other):e[1]}</h3>${slider("emo:"+e[0]+":a",v.a,"How strong now?","Before: "+pctTxt(v.b)+(v.g!=null?" · goal: "+pctTxt(v.g):""))}</div>`;}).join("")}`;
@@ -834,16 +841,16 @@ async function dNext(){
   const w=UI.dml,d=UI.dd;
   if(w.step===0){if(!d.event.trim())return toast("Write a sentence about what happened first.");w.step=1;}
   else if(w.step===1){const ks=Object.keys(d.emo);if(!ks.length)return toast("Tap at least one feeling.");
-    if(ks.some(k=>d.emo[k].b==null))return toast("Slide “How strong right now?” for each feeling.");
+    const miss1=ks.filter(k=>d.emo[k].b==null).map(k=>"emo:"+k+":b");if(miss1.length)return flagUnset(miss1,"Slide the bar marked in orange to rate how strong it is.");
     if(d.emo.oth&&!d.other.trim())return toast("Type what the other feeling is.");
     w.step=2;if(!d.thoughts.length)d.thoughts.push({n:"",b:null,dist:[]});}
   else if(w.step===2){const keep=d.thoughts.filter(t=>t.n.trim());if(!keep.length)return toast("Write at least one thought.");
-    if(keep.some(t=>t.b==null))return toast("Slide “How much do you believe it?” for each thought.");d.thoughts=keep;w.step=3;w.i=0;}
+    const miss2=d.thoughts.map((t,i)=>t.n.trim()&&t.b==null?"thoughts:"+i+":b":null).filter(Boolean);if(miss2.length)return flagUnset(miss2,"Slide the bar marked in orange: how much do you believe it?");d.thoughts=keep;w.step=3;w.i=0;}
   else if(w.step===3){if(w.i<d.thoughts.length-1)w.i++;else{w.step=4;w.i=0;}}
   else if(w.step===4){const t=d.thoughts[w.i];
-    if((t.p||"").trim()&&(t.pb==null||t.a==null))return toast("Slide both bars to rate them.");
+    if((t.p||"").trim()&&(t.pb==null||t.a==null))return flagUnset([t.pb==null?"thoughts:"+w.i+":pb":null,t.a==null?"thoughts:"+w.i+":a":null].filter(Boolean),t.pb==null&&t.a==null?"Rate both bars marked in orange, then tap Next.":"One more: slide the bar marked in orange, then tap Next.");
     if(w.i<d.thoughts.length-1)w.i++;else w.step=5;}
-  else if(w.step===5){if(Object.values(d.emo).some(e=>e.a==null))return toast("Rate each feeling one more time.");d.done=true;w.step=6;}
+  else if(w.step===5){const miss5=Object.keys(d.emo).filter(k=>d.emo[k].a==null).map(k=>"emo:"+k+":a");if(miss5.length)return flagUnset(miss5,"Slide the bar marked in orange to rate each feeling.");d.done=true;w.step=6;}
   await dSave();render();window.scrollTo(0,0);
 }
 async function dBack(){
@@ -1018,9 +1025,9 @@ main.addEventListener("change",ev=>{const t=ev.target;
   else if(t.id==="pdfName"){saveDoc("prefs",Object.assign({},Store.docs.prefs||{},{name:t.value.trim().slice(0,60)}));}
   else if(t.id==="voicePick"){VOICE=null;saveDoc("prefs",Object.assign({},Store.docs.prefs||{},{voiceName:t.value}));try{speechSynthesis.cancel();speakLine("This is how I'll sound.",()=>{});}catch(e){}}
 });
-function rangeSet(t){const v=+t.value;if(UI.dd)setP(UI.dd,t.dataset.r,v);t.classList.remove("unset");t.setAttribute("aria-valuetext",v+" percent");const l=document.getElementById("v-"+t.id);if(l)l.textContent=v+"%";}
+function rangeSet(t){const v=+t.value;if(UI.dd)setP(UI.dd,t.dataset.r,v);t.classList.remove("unset","need");t.setAttribute("aria-valuetext",v+" percent");const l=document.getElementById("v-"+t.id);if(l)l.textContent=v+"%";paintNext();}
 main.addEventListener("pointerup",ev=>{const t=ev.target;if(t.dataset&&t.dataset.r&&UI.dd)rangeSet(t);});
-main.addEventListener("input",ev=>{const t=ev.target;if(t.dataset&&t.dataset.r&&UI.dd){rangeSet(t);return;}if(t.dataset&&t.dataset.tx&&UI.dd){setP(UI.dd,t.dataset.tx,t.value);return;}if(t.id==="note")UI.note=t.value;else if(t.id==="about")UI.about=t.value;});
+main.addEventListener("input",ev=>{const t=ev.target;if(t.dataset&&t.dataset.r&&UI.dd){rangeSet(t);return;}if(t.dataset&&t.dataset.tx&&UI.dd){setP(UI.dd,t.dataset.tx,t.value);paintNext();return;}if(t.id==="note")UI.note=t.value;else if(t.id==="about")UI.about=t.value;});
 main.addEventListener("submit",ev=>ev.preventDefault());
 main.addEventListener("pointermove",ev=>{const h=ev.target.closest&&ev.target.closest(".hit");document.querySelectorAll(".tip").forEach(x=>x.style.display="none");
   if(h){const tip=h.closest(".chartbox").querySelector(".tip");tip.textContent=h.dataset.tip;tip.style.left=h.dataset.x+"%";tip.style.top=h.dataset.y+"%";tip.style.display="block";}});
